@@ -1,0 +1,29 @@
+stages:
+  preprocess:
+    cmd: python -m src.data_pipeline
+    deps:
+      - data/intents.json
+      - src/data_pipeline.py
+    outs:
+      - data/processed_data.pkl
+
+  train:
+    cmd: python -m src.train
+    deps:
+      - data/processed_data.pkl
+      - src/train.py
+      - src/model.py
+    outs:
+      - data/rule_mitra_model.pth
+    metrics:
+      - data/metrics.json:
+          cache: false
+
+  evaluate:
+    cmd: python -m src.evaluate
+    deps:
+      - data/rule_mitra_model.pth
+      - data/processed_data.pkl
+    metrics:
+      - data/eval_metrics.json:
+          cache: false
