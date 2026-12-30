@@ -3,12 +3,16 @@ Embeddings Module for Rule-Mitra RAG
 Uses sentence-transformers for local embedding generation (no API key needed).
 """
 
+from __future__ import annotations
+
 import os
 import logging
+from typing import TYPE_CHECKING
 
 import numpy as np
 from dotenv import load_dotenv
-from sentence_transformers import SentenceTransformer
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
 
 load_dotenv()
 
@@ -23,6 +27,8 @@ def get_embedding_model(model_name: str = None) -> SentenceTransformer:
     model_name = model_name or os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
 
     if model_name not in _model_cache:
+        from sentence_transformers import SentenceTransformer
+
         logger.info(f"Loading embedding model: {model_name}")
         _model_cache[model_name] = SentenceTransformer(model_name)
         logger.info(f"Embedding model loaded (dim={_model_cache[model_name].get_sentence_embedding_dimension()})")
