@@ -7,13 +7,12 @@ Persists to disk for fast startup.
 import os
 import json
 import logging
-from pathlib import Path
 
 import numpy as np
 import faiss
 from dotenv import load_dotenv
 
-from src.rag.embeddings import embed_texts, embed_query, get_embedding_model
+from src.rag.embeddings import embed_texts, embed_query
 from src.rag.document_loader import Document
 
 load_dotenv()
@@ -80,16 +79,36 @@ class VectorStore:
         logger.info(f"Vector store saved to {self.store_path}")
 
     def load(self) -> bool:
-        """Load vector store from disk. Returns True if successful."""
+        """Load a non-empty, structurally consistent store or return False.
+
+        Clear previous state on failure so callers cannot search a partially
+        loaded or stale index after an unsuccessful refresh.
+        """
+        self.index = None
+        self.documents = []
         if not os.path.exists(self._index_path) or not os.path.exists(self._meta_path):
             logger.warning(f"Vector store not found at {self.store_path}")
             return False
 
         try:
-            self.index = faiss.read_index(self._index_path)
+            index = faiss.read_index(self._index_path)
             with open(self._meta_path, "r", encoding="utf-8") as f:
-                self.documents = json.load(f)
+                documents = json.load(f)
 
+            if index.ntotal == 0:
+                raise ValueError("FAISS index contains no vectors")
+            if not isinstance(documents, list) or len(documents) != index.ntotal:
+                raise ValueError("Metadata must contain one document per FAISS vector")
+            for doc in documents:
+                if (
+                    not isinstance(doc, dict)
+                    or not isinstance(doc.get("content"), str)
+                    or not isinstance(doc.get("metadata"), dict)
+                ):
+                    raise ValueError("Invalid document metadata record")
+
+            self.index = index
+            self.documents = documents
             logger.info(
                 f"Vector store loaded: {self.index.ntotal} vectors, "
                 f"{len(self.documents)} documents"
@@ -104,7 +123,7 @@ class VectorStore:
         Search the vector store for the most relevant documents.
         Returns list of dicts with: content, metadata, score.
         """
-        if self.index is None or self.index.ntotal == 0:
+        if not self.is_ready:
             logger.warning("Vector store is empty or not loaded")
             return []
 
@@ -137,7 +156,11 @@ class VectorStore:
     @property
     def is_ready(self) -> bool:
         """Check if the vector store is loaded and has documents."""
-        return self.index is not None and self.index.ntotal > 0
+        return (
+            self.index is not None
+            and self.index.ntotal > 0
+            and self.index.ntotal == len(self.documents)
+        )
 
 
 if __name__ == "__main__":
