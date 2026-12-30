@@ -114,6 +114,30 @@ pytest tests/ -v
 
 ---
 
+## Offline intent evaluation
+
+Measure performance using held-out predictions without importing PyTorch, NLTK, MLflow or other ML dependencies. Provide UTF-8 JSON Lines containing `expected`, `predicted` and `confidence` (a finite number between 0 and 1). For threshold comparisons, provide the **raw top-predicted intent before abstention**, rather than the already-filtered response returned by the inference API.
+
+Example synthetic records in `predictions.jsonl`:
+
+```jsonl
+{"expected":"greeting","predicted":"greeting","confidence":0.95}
+{"expected":"goodbye","predicted":"greeting","confidence":0.42}
+{"expected":"unknown","predicted":"greeting","confidence":0.20}
+```
+
+```bash
+python -m src.evaluate_predictions predictions.jsonl --threshold 0.60
+python -m src.evaluate_predictions predictions.jsonl --threshold 0.75 --output report.json
+python -m unittest discover -s tests -p 'test_evaluate_predictions.py' -v
+```
+
+The report contains overall accuracy, macro F1, per-intent precision/recall/F1/support, a confusion matrix (rows are expected labels, columns are predictions), coverage and accuracy among non-abstained predictions. If nothing is accepted, accepted accuracy is `null`. Predictions with confidence strictly below the threshold are classified as `unknown`; coverage is the fraction whose resulting label is not `unknown`.
+
+Use a held-out dataset for meaningful evaluation. The sample above illustrates the input format, not actual chatbot performance. This tool evaluates predictions only; it does not train a model or generate predictions.
+
+---
+
 ## CI/CD (GitHub Actions)
 Push to `main` triggers:
 1. Lint (flake8) + Test (pytest)
