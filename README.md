@@ -112,6 +112,18 @@ docker-compose up --build
 pytest tests/ -v
 ```
 
+### RAG persistence regression tests
+
+Run the FAISS persistence tests without downloading a transformer model or using an LLM API:
+
+```bash
+pip install numpy faiss-cpu python-dotenv langchain-text-splitters
+python -m unittest discover -s tests -p 'test_vector_store.py' -v
+```
+
+The vector store rejects missing, malformed, empty or structurally inconsistent persisted indexes and clears in-memory state after a failed load. The RAG engine can then rebuild the index from local documents. This validates the number and shape of metadata records, not whether equally sized files came from the same generation; use only trusted persisted files.
+
+
 ---
 
 ## Offline intent evaluation
